@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GTD</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect fill='%231b1e22' width='16' height='16'/%3E%3Crect x='2.5' y='2.5' width='11' height='11' fill='none' stroke='%23d5dae1' stroke-width='1.4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div class="brand">
+        <h1>GTD</h1>
+        <p class="subtitle">Drag a card between columns to change its horizon tag. Completed and Cabinet sit off the board.</p>
+        <p class="hint">Opens your Joplin folder. Titles, notebooks, and tags only.</p>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="ghost" id="sample-btn">Sample board</button>
+        <button type="button" class="primary" id="open-btn" title="Import keeps the title, the notebook, and the tags.">Open notes folder</button>
+        <input id="folder-input" type="file" accept=".md,.markdown,text/markdown" webkitdirectory directory multiple hidden>
+      </div>
+    </header>
+    <div class="filters">
+      <div class="filter-row" id="area-filters"></div>
+      <div class="filter-row" id="context-filters"></div>
+    </div>
+    <div class="toolbar">
+      <div class="views" role="tablist">
+        <button type="button" id="view-board" role="tab">Board</button>
+        <button type="button" id="view-completed" role="tab">Completed</button>
+        <button type="button" id="view-cabinet" role="tab">Cabinet</button>
+      </div>
+      <form id="add-form">
+        <input id="add-title" type="text" maxlength="300" placeholder="New action title" autocomplete="off" spellcheck="true">
+        <select id="add-column" aria-label="Column"></select>
+        <button type="submit" class="primary">Add</button>
+      </form>
+    </div>
+    <div id="confirm" class="confirm" hidden></div>
+    <main id="stage"></main>
+    <footer id="status" aria-live="polite"></footer>
+  </div>
+  <script src="parser.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
