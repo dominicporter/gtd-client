@@ -1,5 +1,6 @@
 .git
 config.json
+notes
 __pycache__
 *.pyc
 .DS_Store

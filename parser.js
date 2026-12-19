@@ -1,5 +1,5 @@
 /* GTD import.
-   Reads Joplin file-system sync items, or a folder of markdown notebooks.
+   Reads markdown sync items, or a folder of markdown notebooks.
    Returns titles, notebook (Action Pending / Completed / Cabinet), and tags.
    Note body text is never copied onto a card. */
 (function (root, factory) {
@@ -123,7 +123,7 @@
     return /\.(md|markdown)$/i.test(basename(path));
   }
 
-  /* Properties sit at the end of a Joplin sync file. Only a short allow-list
+  /* Properties sit at the end of a sync file. Only a short allow-list
      is kept. encryption_cipher_text and the note body are ignored. */
   function readProps(chunk) {
     const lines = stripBom(chunk).split(/\r?\n/);
@@ -154,7 +154,7 @@
     return { props: props, encrypted: encrypted };
   }
 
-function joplinTitle(head) {
+function noteTitle(head) {
   const lines = stripBom(head).split(/\r?\n/);
   const title = (lines[0] || "").trim();
   if (!title) return "";
@@ -296,8 +296,8 @@ function joplinTitle(head) {
     return current ? current.title : "";
   }
 
-  function cardsFromJoplin(items) {
-    const stats = emptyStats("joplin");
+  function cardsFromNotes(items) {
+    const stats = emptyStats("notes");
     const folders = new Map();
     const tags = new Map();
     const links = [];
@@ -351,7 +351,7 @@ function joplinTitle(head) {
       const cardTags = (tagsByNote.get(note.id) || []).filter(function (tag) {
         return tag && tag.length <= 80;
       });
-      const id = note.id ? "joplin:" + note.id : uniqueId("joplin:", title, used);
+      const id = note.id ? "note:" + note.id : uniqueId("note:", title, used);
       const card = makeCard(id, title.slice(0, 300), list, cardTags);
       if (note.attachment) card.attachment = true;
       cards.push(card);
@@ -373,7 +373,7 @@ function joplinTitle(head) {
       parentId: props.parent_id || "",
       noteId: props.note_id || "",
       tagId: props.tag_id || "",
-      title: parsed.encrypted ? "" : joplinTitle(entry.head || ""),
+      title: parsed.encrypted ? "" : noteTitle(entry.head || ""),
       deleted: deleted,
       encrypted: parsed.encrypted,
       attachment: entry.attachment === true,
@@ -417,9 +417,9 @@ function joplinTitle(head) {
       if (item && (item.type === 1 || item.type === 2 || item.type === 5 || item.type === 6)) typed += 1;
     }
 
-    const joplinMode = (hexNamed >= 1 && typed >= 1) || (usable.length >= 2 && typed / usable.length >= 0.5);
-    if (joplinMode) {
-      const result = cardsFromJoplin(items);
+    const notesMode = (hexNamed >= 1 && typed >= 1) || (usable.length >= 2 && typed / usable.length >= 0.5);
+    if (notesMode) {
+      const result = cardsFromNotes(items);
       return { cards: result.cards, stats: result.stats };
     }
 

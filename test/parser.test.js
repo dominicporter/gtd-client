@@ -16,7 +16,7 @@ function cardKeys(card) {
   return Object.keys(card).sort().join(",");
 }
 
-function joplinNote(title, body, id, parentId, extra) {
+function syncNote(title, body, id, parentId, extra) {
   return [title, "", body, "", "id: " + id, "parent_id: " + parentId, extra || "", "type_: 1"].filter(function (line) {
     return line !== "";
   }).join("\n").replace(extra ? "" : "\n\n", "\n");
@@ -27,7 +27,7 @@ function itemFile(title, lines) {
   return title ? title + "\n\n" + props : props;
 }
 
-check("a colon in a Joplin title stays the title", function () {
+check("a colon in a note title stays the title", function () {
   const note = [
     "Meeting: Monday",
     "",
@@ -85,7 +85,7 @@ check("notebook names", function () {
   assert.strictEqual(GTD.notebookKind("Scratch"), null);
 });
 
-check("joplin sync keeps title tags and notebook, drops the body", function () {
+check("sync files keep title tags and notebook, drops the body", function () {
   const body = "Line about the work.\n" + SECRET + "\n# A heading inside the note\n";
   const note = [
     "Finish the budget spreadsheet",
@@ -214,7 +214,7 @@ check("joplin sync keeps title tags and notebook, drops the body", function () {
 
   const dumped = JSON.stringify(result);
   assert.ok(!dumped.includes(SECRET), dumped);
-  assert.strictEqual(result.stats.mode, "joplin");
+  assert.strictEqual(result.stats.mode, "notes");
   assert.strictEqual(result.stats.skippedOtherNotebook, 1);
   assert.strictEqual(result.stats.skippedDeleted, 0);
   assert.strictEqual(result.stats.skippedEncrypted, 1);

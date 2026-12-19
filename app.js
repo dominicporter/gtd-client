@@ -176,7 +176,7 @@
 
   function baseStatus() {
     const n = counts();
-    const source = boardSource === "joplin" ? "from Joplin" : boardSource === "folder" ? "from a notes folder" : persisted && boardSource !== "sample" ? "saved in this browser" : "sample board";
+    const source = boardSource === "notes" ? "from the notes folder" : boardSource === "folder" ? "from a notes folder" : persisted && boardSource !== "sample" ? "saved in this browser" : "sample board";
     const bits = [n.pending + " on the board", n.completed + " completed", n.cabinet + " in the cabinet", n.bin + " in the bin", source];
     if (area) bits.push(area);
     if (context) bits.push(context);
@@ -374,15 +374,15 @@
     syncOpenNote();
   }
 
-  function joplinId(card) {
+  function bareNoteId(card) {
     const id = String(card && card.id || "");
-    return id.indexOf("joplin:") === 0 ? id.slice(7) : "";
+    return id.indexOf("note:") === 0 ? id.slice(5) : "";
   }
 
   function persistMove(card, body, undo) {
-    if (!joplinId(card)) {
+    if (!bareNoteId(card)) {
       undo();
-      setStatus("That card is not in the Joplin folder.");
+      setStatus("That card is not in the notes folder.");
       return;
     }
     fetch("/api/move", {
@@ -393,7 +393,7 @@
       if (!response.ok) throw new Error("status");
     }).catch(function () {
       undo();
-      setStatus("Could not write that change into Joplin.");
+      setStatus("Could not write that change into the notes folder.");
     });
   }
 
@@ -436,7 +436,7 @@
   }
 
   function trashCard(card) {
-    if (!joplinId(card)) {
+    if (!bareNoteId(card)) {
       card.list = "bin";
       save();
       render();
@@ -457,7 +457,7 @@
   }
 
   function restoreCard(card) {
-    if (!joplinId(card)) {
+    if (!bareNoteId(card)) {
       card.list = "pending";
       view = "board";
       save();
@@ -484,7 +484,7 @@
       if (noteId === card.id) hideNote();
       save();
       render();
-      if (!joplinId(card)) {
+      if (!bareNoteId(card)) {
         setStatus("Deleted “" + card.title + "”.");
         return;
       }
@@ -581,7 +581,7 @@
     render();
     const stats = result.stats;
     const parts = [
-      (boardSource === "joplin" ? folderName() : "Imported") + " · " + result.cards.length + " titles",
+      (boardSource === "notes" ? folderName() : "Imported") + " · " + result.cards.length + " titles",
       stats.pending + " on the board",
       stats.completed + " completed",
       stats.cabinet + " in the cabinet",
@@ -947,7 +947,7 @@
 
   function addTag(name) {
     const card = findCard(noteId);
-    const id = joplinId(card);
+    const id = bareNoteId(card);
     const text = name.trim();
     if (!card || !id || !text) return;
     postTag({ id: id, add: text }).then(function (data) {
@@ -964,7 +964,7 @@
 
   function removeTag(id, name) {
     const card = findCard(id);
-    const fileId = joplinId(card);
+    const fileId = bareNoteId(card);
     if (!card || !fileId) return;
     postTag({ id: fileId, remove: name }).then(function (data) {
       applyCardTags(card, data.tags);
@@ -997,7 +997,7 @@
 
   function fillNoteTags(card) {
     noteTags.replaceChildren();
-    const fileId = joplinId(card);
+    const fileId = bareNoteId(card);
     for (let i = 0; i < card.tags.length; i++) {
       const tag = card.tags[i];
       const pill = document.createElement("span");
@@ -1079,7 +1079,7 @@
 
   function saveNote() {
     const card = findCard(noteId);
-    const id = joplinId(card);
+    const id = bareNoteId(card);
     if (!id) return;
     const body = noteEditor.value;
     noteSave.disabled = true;
@@ -1122,7 +1122,7 @@
     for (let i = 0; i < marked.length; i++) marked[i].classList.remove("is-open");
     const current = stage.querySelector('.card[data-id="' + id.replace(/"/g, "") + '"]');
     if (current) current.classList.add("is-open");
-    const fileId = joplinId(card);
+    const fileId = bareNoteId(card);
     tagForm.hidden = !fileId;
     if (fileId && !knownTags.length) loadKnownTags();
     if (!fileId) {
@@ -1294,7 +1294,7 @@
     if (!title) return;
     const columnId = addColumn.value || "inbox";
     addTitle.value = "";
-    setStatus("Adding “" + title + "” to Joplin…");
+    setStatus("Adding “" + title + "” to the notes folder…");
     fetch("/api/add", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1318,7 +1318,7 @@
       if (columnEl) columnEl.scrollIntoView({ inline: "center", block: "nearest" });
       setStatus("Added “" + data.title + "” to " + labelFor(columnId) + ".");
     }).catch(function () {
-      setStatus("Could not add that note to Joplin.");
+      setStatus("Could not add that note to the notes folder.");
     });
   });
 
@@ -1399,11 +1399,11 @@
 
   function reloadFromFolder() {
     cards = [];
-    boardSource = "joplin";
+    boardSource = "notes";
     view = "board";
     render();
     setStatus("Reading titles, notebooks, and tags…");
-    openJoplin().catch(function () {
+    openNotes().catch(function () {
       setStatus("Could not read the notes in that folder.");
     });
   }
@@ -1470,20 +1470,20 @@
     addColumn.appendChild(option);
   }
 
-  async function openJoplin() {
+  async function openNotes() {
     const response = await fetch("/api/board", { cache: "no-store" });
     if (!response.ok) throw new Error("status");
     const data = await response.json();
     if (!data || !Array.isArray(data.entries)) throw new Error("shape");
     if (typeof data.folder === "string") notesFolder = data.folder;
-    applyImport(GTD.importFromParts(data.entries), "joplin");
+    applyImport(GTD.importFromParts(data.entries), "notes");
   }
 
   cards = [];
-  boardSource = "joplin";
+  boardSource = "notes";
   render();
   setStatus("Reading titles, notebooks, and tags…");
-  openJoplin().catch(function () {
+  openNotes().catch(function () {
     cards = load();
     boardSource = persisted ? "saved" : "sample";
     render();

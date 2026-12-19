@@ -34,7 +34,7 @@ def main():
     folder = load_config()
     args = sys.argv[1:] or ["up"]
     env = os.environ.copy()
-    env["JOPLIN_PATH"] = folder
+    env["NOTES_PATH"] = folder
     os.execvpe("docker", ["docker", "compose", *args], env)
 
 

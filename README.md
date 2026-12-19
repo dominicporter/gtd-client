@@ -6,7 +6,7 @@ The notes folder is read from `config.json`, which stays local and is not commit
 cp config.example.json config.json
 ```
 
-Edit `folder` to the absolute path of the Joplin markdown files.
+Edit `folder` to the absolute path of the markdown notes.
 
 ## Local
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve the GTD board and a metadata-only scan of the Joplin sync folder.
+"""Serve the GTD board and a metadata-only scan of the notes folder.
 
 The /api/board payload is titles, notebook ids, and tags. Note bodies
 and ciphertext are never put in that response or the log. /api/note
@@ -69,15 +69,15 @@ def saved_folder():
     return folder
 
 
-JOPLIN = saved_folder() or UNSET_FOLDER
+NOTES = saved_folder() or UNSET_FOLDER
 
 
 def folder_settings():
-    return {"folder": str(JOPLIN)}
+    return {"folder": str(NOTES)}
 
 
 def set_folder(raw):
-    global JOPLIN
+    global NOTES
     text = str(raw or "").strip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
         text = text[1:-1].strip()
@@ -95,7 +95,7 @@ def set_folder(raw):
     data = read_config()
     data["folder"] = str(folder)
     CONFIG_PATH.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    JOPLIN = folder
+    NOTES = folder
     CATALOG.ready = False
     return folder_settings()
 
@@ -199,8 +199,8 @@ def iso_now():
 
 def bare_note_id(value):
     text = str(value or "")
-    if text.startswith("joplin:"):
-        text = text[7:]
+    if text.startswith("note:"):
+        text = text[5:]
     if not NOTE_ID_RE.fullmatch(text):
         return ""
     return text
@@ -395,7 +395,7 @@ def clean_download_name(name, ext):
 
 
 def blob_path(resource_id):
-    folder = (JOPLIN / ".resource").resolve()
+    folder = (NOTES / ".resource").resolve()
     path = (folder / resource_id).resolve()
     if path.parent != folder:
         return None
@@ -403,7 +403,7 @@ def blob_path(resource_id):
 
 
 def has_file_attachment(path, head, tail):
-    """True when the note points at a Joplin file that is actually on disk."""
+    """True when the note points at a resource file that is actually on disk."""
 
     def hit(blob):
         if not blob:
@@ -447,7 +447,7 @@ def has_file_attachment(path, head, tail):
 
 
 def resource_record(resource_id):
-    meta_path = JOPLIN / (resource_id + ".md")
+    meta_path = NOTES / (resource_id + ".md")
     if not meta_path.is_file():
         return None
     try:
@@ -511,12 +511,12 @@ def resources_for_body(body):
 
 
 def load_note(note_id):
-    path = JOPLIN / (note_id + ".md")
+    path = NOTES / (note_id + ".md")
     if not path.is_file():
         raise ValueError("missing")
     doc = note_document(read_text(path), note_id)
     payload = {
-        "id": "joplin:" + note_id,
+        "id": "note:" + note_id,
         "title": doc["title"],
         "encrypted": doc["encrypted"],
     }
@@ -530,7 +530,7 @@ def save_note(raw_id, body):
     note_id = bare_note_id(raw_id)
     if not note_id:
         raise ValueError("id")
-    path = JOPLIN / (note_id + ".md")
+    path = NOTES / (note_id + ".md")
     if not path.is_file():
         raise ValueError("missing")
     raw = path.read_bytes()
@@ -559,7 +559,7 @@ class Catalog:
         links = {}
         folder_parents = {}
         folder_titles = {}
-        for path in JOPLIN.iterdir():
+        for path in NOTES.iterdir():
             if not path.is_file() or path.suffix.lower() != ".md" or path.name.startswith("."):
                 continue
             try:
@@ -626,13 +626,13 @@ def ensure_catalog():
 def new_file_id():
     for _ in range(5):
         item_id = uuid.uuid4().hex
-        if not (JOPLIN / (item_id + ".md")).exists():
+        if not (NOTES / (item_id + ".md")).exists():
             return item_id
     raise RuntimeError("id")
 
 
 def write_item(item_id, lines):
-    path = JOPLIN / (item_id + ".md")
+    path = NOTES / (item_id + ".md")
     path.write_bytes(("\n".join(lines)).encode("utf-8"))
     return path
 
@@ -671,7 +671,7 @@ def note_tag_names(note_id):
 
 
 def require_note(note_id):
-    path = JOPLIN / (note_id + ".md")
+    path = NOTES / (note_id + ".md")
     if not path.is_file():
         raise ValueError("missing")
     doc = note_document(read_text(path), note_id)
@@ -771,7 +771,7 @@ def add_tag(note_id, raw_name):
         deleted_link["deleted"] = False
     elif not active:
         create_label_link(note_id, tag_id)
-    return {"id": "joplin:" + note_id, "tags": note_tag_names(note_id)}
+    return {"id": "note:" + note_id, "tags": note_tag_names(note_id)}
 
 
 def remove_tag(note_id, raw_name):
@@ -779,13 +779,13 @@ def remove_tag(note_id, raw_name):
     require_note(note_id)
     label = find_label(name)
     if not label:
-        return {"id": "joplin:" + note_id, "tags": note_tag_names(note_id)}
+        return {"id": "note:" + note_id, "tags": note_tag_names(note_id)}
     for link in CATALOG.links.get(note_id, []):
         if link["tag_id"] != label["id"] or link["deleted"]:
             continue
         stamp_deleted(link["path"])
         link["deleted"] = True
-    return {"id": "joplin:" + note_id, "tags": note_tag_names(note_id)}
+    return {"id": "note:" + note_id, "tags": note_tag_names(note_id)}
 
 
 def delete_tag(raw_name):
@@ -794,7 +794,7 @@ def delete_tag(raw_name):
     if not label:
         raise ValueError("missing")
     tag_id = label["id"]
-    path = JOPLIN / (tag_id + ".md")
+    path = NOTES / (tag_id + ".md")
     if path.is_file():
         stamp_deleted(path)
     for links in CATALOG.links.values():
@@ -892,7 +892,7 @@ def set_notebook(note_id, list_name):
     if list_name not in {"pending", "completed", "cabinet"}:
         raise ValueError("list")
     parent_id = CATALOG.folders[list_name]
-    path = JOPLIN / (note_id + ".md")
+    path = NOTES / (note_id + ".md")
     if not path.is_file():
         raise ValueError("missing")
     lines = read_text(path).split("\n")
@@ -959,7 +959,7 @@ def create_note(title, column):
         create_link(note_id, HORIZON_TAGS[column])
         tag = HORIZON_TAGS[column]
     return {
-        "id": "joplin:" + note_id,
+        "id": "note:" + note_id,
         "title": title,
         "list": "pending",
         "tags": [tag] if tag else [],
@@ -981,7 +981,7 @@ def board_kind(parent_id):
 
 
 def touch_deleted(note_id, deleted):
-    path = JOPLIN / (note_id + ".md")
+    path = NOTES / (note_id + ".md")
     if not path.is_file():
         raise ValueError("missing")
     doc = note_document(read_text(path), note_id)
@@ -995,14 +995,14 @@ def touch_deleted(note_id, deleted):
         "user_updated_time": now,
     })
     kind = board_kind(doc["props"].get("parent_id", "")) or "pending"
-    return {"id": "joplin:" + note_id, "list": "bin" if deleted else kind}
+    return {"id": "note:" + note_id, "list": "bin" if deleted else kind}
 
 
 def unlink_note_links(note_ids):
     wanted = set(note_ids)
     if not wanted:
         return
-    for path in list(JOPLIN.iterdir()):
+    for path in list(NOTES.iterdir()):
         if not path.is_file() or path.suffix.lower() != ".md" or path.name.startswith("."):
             continue
         try:
@@ -1024,7 +1024,7 @@ def unlink_note_links(note_ids):
 def binned_ids():
     ensure_catalog()
     found = []
-    for path in JOPLIN.iterdir():
+    for path in NOTES.iterdir():
         if not path.is_file() or path.suffix.lower() != ".md" or path.name.startswith("."):
             continue
         note_id = path.stem
@@ -1047,7 +1047,7 @@ def binned_ids():
 
 
 def purge_note(note_id):
-    path = JOPLIN / (note_id + ".md")
+    path = NOTES / (note_id + ".md")
     if not path.is_file():
         raise ValueError("missing")
     doc = note_document(read_text(path), note_id)
@@ -1055,7 +1055,7 @@ def purge_note(note_id):
         raise ValueError("not bin")
     unlink_note_links([note_id])
     path.unlink()
-    return {"id": "joplin:" + note_id}
+    return {"id": "note:" + note_id}
 
 
 def empty_bin():
@@ -1063,11 +1063,11 @@ def empty_bin():
     unlink_note_links(ids)
     removed = []
     for note_id in ids:
-        path = JOPLIN / (note_id + ".md")
+        path = NOTES / (note_id + ".md")
         if not path.is_file():
             continue
         path.unlink()
-        removed.append("joplin:" + note_id)
+        removed.append("note:" + note_id)
     return {"ids": removed}
 
 
@@ -1101,7 +1101,7 @@ def apply_move(data):
     note_id = bare_note_id(data.get("id"))
     if not note_id:
         raise ValueError("id")
-    result = {"id": "joplin:" + note_id}
+    result = {"id": "note:" + note_id}
     if "column" in data:
         result["tag"] = set_horizon(note_id, str(data.get("column") or ""))
     if "list" in data:
@@ -1111,11 +1111,11 @@ def apply_move(data):
     return result
 
 
-def scan_joplin():
+def scan_notes():
     entries = []
-    if not JOPLIN.is_dir():
+    if not NOTES.is_dir():
         return entries
-    for path in JOPLIN.iterdir():
+    for path in NOTES.iterdir():
         if not path.is_file():
             continue
         name = path.name
@@ -1279,7 +1279,7 @@ class Handler(SimpleHTTPRequestHandler):
     def serve_board(self):
         try:
             body = json.dumps(
-                {"entries": scan_joplin(), "folder": str(JOPLIN)},
+                {"entries": scan_notes(), "folder": str(NOTES)},
                 ensure_ascii=False,
             ).encode("utf-8")
             status = 200

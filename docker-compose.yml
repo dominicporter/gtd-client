@@ -10,7 +10,7 @@ services:
       VIRTUAL_PORT: "8765"
       LETSENCRYPT_HOST: gtd.example.com
     volumes:
-      - ${JOPLIN_PATH:-/path/to/joplin}:${JOPLIN_PATH:-/path/to/joplin}
+      - ${NOTES_PATH:-/path/to/notes}:${NOTES_PATH:-/path/to/notes}
       - ./config.json:/app/config.json
     networks:
       - proxy
