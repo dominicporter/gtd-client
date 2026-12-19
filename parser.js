@@ -306,16 +306,14 @@ function joplinTitle(head) {
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       if (!item) continue;
-      if (item.deleted) {
-        if (item.type === 1) stats.skippedDeleted += 1;
-        continue;
-      }
+      if (item.deleted && item.type !== 1) continue;
       if (item.type === 2) {
+        if (item.deleted) continue;
         folders.set(item.id, { id: item.id, title: item.title, parentId: item.parentId });
       } else if (item.type === 5) {
-        if (item.title) tags.set(item.id, item.title);
+        if (!item.deleted && item.title) tags.set(item.id, item.title);
       } else if (item.type === 6) {
-        if (item.noteId && item.tagId) links.push({ noteId: item.noteId, tagId: item.tagId });
+        if (!item.deleted && item.noteId && item.tagId) links.push({ noteId: item.noteId, tagId: item.tagId });
       } else if (item.type === 1) {
         if (item.encrypted) {
           stats.skippedEncrypted += 1;
@@ -340,7 +338,8 @@ function joplinTitle(head) {
       const folderTitle = topFolderTitle(folders, note.parentId);
       const kind = notebookKind(folderTitle);
       if (!kind) {
-        stats.skippedOtherNotebook += 1;
+        if (note.deleted) stats.skippedDeleted += 1;
+        else stats.skippedOtherNotebook += 1;
         continue;
       }
       const title = (note.title || "").trim();
@@ -348,12 +347,14 @@ function joplinTitle(head) {
         stats.skippedEmptyTitle += 1;
         continue;
       }
-      const list = kind === "pending" ? "pending" : kind;
+      const list = note.deleted ? "bin" : (kind === "pending" ? "pending" : kind);
       const cardTags = (tagsByNote.get(note.id) || []).filter(function (tag) {
         return tag && tag.length <= 80;
       });
       const id = note.id ? "joplin:" + note.id : uniqueId("joplin:", title, used);
-      cards.push(makeCard(id, title.slice(0, 300), list, cardTags));
+      const card = makeCard(id, title.slice(0, 300), list, cardTags);
+      if (note.attachment) card.attachment = true;
+      cards.push(card);
       tally(stats, list);
     }
     return { cards: cards, stats: stats };
@@ -375,6 +376,7 @@ function joplinTitle(head) {
       title: parsed.encrypted ? "" : joplinTitle(entry.head || ""),
       deleted: deleted,
       encrypted: parsed.encrypted,
+      attachment: entry.attachment === true,
     };
   }
 
@@ -385,9 +387,9 @@ function joplinTitle(head) {
     const title = titleFromFolderHead(entry.head || "", entry.path);
     if (!title) return { skip: "title" };
     const list = kind === "pending" ? "pending" : kind;
-    return {
-      card: makeCard(uniqueId("file-", entry.path, used), title, list, tagsFromFrontMatter(entry.head || "")),
-    };
+    const card = makeCard(uniqueId("file-", entry.path, used), title, list, tagsFromFrontMatter(entry.head || ""));
+    if (entry.attachment) card.attachment = true;
+    return { card: card };
   }
 
   function importFromParts(entries) {
@@ -401,6 +403,7 @@ function joplinTitle(head) {
         path: path,
         head: String(entry.head || ""),
         tail: String(entry.tail == null ? entry.head || "" : entry.tail),
+        attachment: entry.attachment === true,
       });
     }
 
@@ -445,7 +448,7 @@ function joplinTitle(head) {
     if (typeof raw.title !== "string") return null;
     const title = raw.title.trim().slice(0, 300);
     if (!title) return null;
-    const list = raw.list === "completed" || raw.list === "cabinet" ? raw.list : "pending";
+    const list = raw.list === "completed" || raw.list === "cabinet" || raw.list === "bin" ? raw.list : "pending";
     const tags = [];
     if (Array.isArray(raw.tags)) {
       for (let i = 0; i < raw.tags.length; i++) {
@@ -456,7 +459,9 @@ function joplinTitle(head) {
     }
     const origin = raw.origin === "import" || raw.origin === "sample" ? raw.origin : "local";
     const id = typeof raw.id === "string" && raw.id && raw.id.length <= 80 ? raw.id : "";
-    return { id: id, title: title, list: list, tags: tags, origin: origin };
+    const card = { id: id, title: title, list: list, tags: tags, origin: origin };
+    if (raw.attachment === true) card.attachment = true;
+    return card;
   }
 
   return {

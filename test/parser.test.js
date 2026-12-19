@@ -216,9 +216,10 @@ check("joplin sync keeps title tags and notebook, drops the body", function () {
   assert.ok(!dumped.includes(SECRET), dumped);
   assert.strictEqual(result.stats.mode, "joplin");
   assert.strictEqual(result.stats.skippedOtherNotebook, 1);
-  assert.strictEqual(result.stats.skippedDeleted, 1);
+  assert.strictEqual(result.stats.skippedDeleted, 0);
   assert.strictEqual(result.stats.skippedEncrypted, 1);
-  assert.strictEqual(result.cards.length, 3);
+  assert.strictEqual(result.cards.length, 4);
+  assert.ok(result.cards.some(function (card) { return card.list === "bin" && card.title === "Deleted action"; }));
   const pending = result.cards.find(function (card) { return card.list === "pending"; });
   assert.strictEqual(pending.title, "Finish the budget spreadsheet");
   assert.deepStrictEqual(pending.tags.sort(), ["!Daily", "@Home", "Work"].sort());
