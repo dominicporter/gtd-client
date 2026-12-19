@@ -6,7 +6,7 @@ The notes folder is read from `config.json`, which stays local and is not commit
 cp config.example.json config.json
 ```
 
-Edit `folder` to the absolute path of the Joplin markdown files. `virtualHost` is the name nginx-proxy will answer for.
+Edit `folder` to the absolute path of the Joplin markdown files.
 
 ## Local
 
@@ -24,7 +24,7 @@ Docker has to be running. Then:
 python3 compose.py up --build
 ```
 
-The board is served by nginx-proxy on port 80. With the example host, open http://gtd.localhost/
+The compose file joins the existing external Docker network named `proxy`. It does not start nginx-proxy. `VIRTUAL_HOST` and `LETSENCRYPT_HOST` in `docker-compose.yml` are placeholders.
 
 `config.json` is mounted into the container, and the notes folder is mounted at the same path it has on this machine. After changing `folder`, run `python3 compose.py up --build` again so the new path is mounted.
 

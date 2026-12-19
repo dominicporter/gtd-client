@@ -23,23 +23,18 @@ def load_config():
         sys.stderr.write("config.json must be an object.\n")
         sys.exit(1)
     folder = str(data.get("folder") or "").strip()
-    host = str(data.get("virtualHost") or "").strip() or "gtd.localhost"
     path = Path(folder).expanduser()
     if not folder or not path.is_absolute() or not path.is_dir():
         sys.stderr.write("config.json folder must be an existing absolute path.\n")
         sys.exit(1)
-    if any(char.isspace() for char in host) or "/" in host:
-        sys.stderr.write("config.json virtualHost must be a host name.\n")
-        sys.exit(1)
-    return str(path.resolve()), host
+    return str(path.resolve())
 
 
 def main():
-    folder, host = load_config()
+    folder = load_config()
     args = sys.argv[1:] or ["up"]
     env = os.environ.copy()
     env["JOPLIN_PATH"] = folder
-    env["VIRTUAL_HOST"] = host
     os.execvpe("docker", ["docker", "compose", *args], env)
 
 

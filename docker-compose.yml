@@ -1,22 +1,20 @@
 services:
-  nginx-proxy:
-    image: nginxproxy/nginx-proxy:1.6
-    ports:
-      - "80:80"
-    volumes:
-      - /var/run/docker.sock:/tmp/docker.sock:ro
-    restart: unless-stopped
-
   gtd:
     build: .
-    environment:
-      VIRTUAL_HOST: ${VIRTUAL_HOST:?Set virtualHost in config.json and start with python3 compose.py up}
-      VIRTUAL_PORT: "8765"
-    volumes:
-      - ${JOPLIN_PATH:?Set folder in config.json and start with python3 compose.py up}:${JOPLIN_PATH:?Set folder in config.json and start with python3 compose.py up}
-      - ./config.json:/app/config.json
+    container_name: gtd
+    restart: unless-stopped
     expose:
       - "8765"
-    depends_on:
-      - nginx-proxy
-    restart: unless-stopped
+    environment:
+      VIRTUAL_HOST: gtd.example.com
+      VIRTUAL_PORT: "8765"
+      LETSENCRYPT_HOST: gtd.example.com
+    volumes:
+      - ${JOPLIN_PATH:-/path/to/joplin}:${JOPLIN_PATH:-/path/to/joplin}
+      - ./config.json:/app/config.json
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
