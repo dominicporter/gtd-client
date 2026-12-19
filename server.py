@@ -7,6 +7,7 @@ reads or writes one note's prose, leaving the title line and footer.
 """
 
 import json
+import os
 import re
 import sys
 import threading
@@ -19,9 +20,10 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "config.json"
-DEFAULT_FOLDER = Path("/path/to/joplin")
-HOST = "127.0.0.1"
-PORT = 8765
+# Used only until config.json names a real folder. It is not a notes directory.
+UNSET_FOLDER = Path("/notes-folder-not-set")
+HOST = os.environ.get("GTD_HOST", "127.0.0.1")
+PORT = int(os.environ.get("GTD_PORT", "8765"))
 
 KEEP_TYPES = {"1", "2", "5", "6"}
 TAIL_KEYS = ("id", "parent_id", "note_id", "tag_id", "deleted_time", "encryption_applied", "type_")
@@ -49,14 +51,16 @@ HORIZON_TAGS = {
 HORIZON_NAMES = set(tag for tag in HORIZON_TAGS.values() if tag)
 
 
-def saved_folder():
+def read_config():
     try:
         data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    text = str(data.get("folder") or "").strip()
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def saved_folder():
+    text = str(read_config().get("folder") or "").strip()
     if not text:
         return None
     folder = Path(text).expanduser()
@@ -65,7 +69,7 @@ def saved_folder():
     return folder
 
 
-JOPLIN = saved_folder() or DEFAULT_FOLDER
+JOPLIN = saved_folder() or UNSET_FOLDER
 
 
 def folder_settings():
@@ -88,10 +92,9 @@ def set_folder(raw):
         raise ValueError("folder")
     if not folder.is_dir():
         raise ValueError("folder")
-    CONFIG_PATH.write_text(
-        json.dumps({"folder": str(folder)}, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    data = read_config()
+    data["folder"] = str(folder)
+    CONFIG_PATH.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     JOPLIN = folder
     CATALOG.ready = False
     return folder_settings()
